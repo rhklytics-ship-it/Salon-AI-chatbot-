@@ -63,6 +63,8 @@
     <div id="hours"></div>
     <p id="location"></p>
   </div></section>
+
+  <div id="rk-owner"></div>
 </main>
 
 <div class="missing wrap" id="missing" hidden>
@@ -156,6 +158,15 @@
   if (b.followups) w.dataset.followups = "true";
   w.dataset.lang = lang;
   document.body.appendChild(w);
+
+  // Live owner view of the bookings, so the prospect sees what the salon would see.
+  if (b.canBook) {
+    const o = document.createElement("script");
+    o.src = "/owner-view.js";
+    o.dataset.business = key.toLowerCase();
+    o.dataset.color = b.color || "#0F7C78";
+    document.body.appendChild(o);
+  }
 
   $("openChat").addEventListener("click", () => {
     const panel = document.querySelector(".rk-panel");

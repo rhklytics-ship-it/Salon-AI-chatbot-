@@ -399,6 +399,8 @@
           const b = data.booking;
           bookingCard(b, data.demo, b.replaced ? "movedTitle" : null);
           booked.push({ ref: b.ref, date: b.date, phone: phoneIn.value });
+          // Lets the demo page's owner view show this booking straight away.
+          window.dispatchEvent(new CustomEvent("rk-booked", { detail: { ref: b.ref, date: b.date, time: b.time, service: b.service, name: b.name || nameIn.value, replaced: b.replaced || null } }));
           const v = { service: svcName(b.service, b.serviceAr), date: niceDate(b.date), time: niceTime(b.time), ref: b.ref, old: b.replaced };
           const done = b.replaced ? tr("movedDone", v) : tr("done", v);
           history.push({ role: "assistant", content: done });
@@ -458,6 +460,7 @@
         if (res.ok && data.cancelled) {
           card.remove();
           bookingCard({ ...data.cancelled, serviceAr: m.serviceAr }, false, "cancelledTitle");
+          window.dispatchEvent(new CustomEvent("rk-cancelled", { detail: { ref: m.ref, date: m.date } }));
           history.push({ role: "assistant", content: data.message });
           add("rk-bot", data.message);
           return;
