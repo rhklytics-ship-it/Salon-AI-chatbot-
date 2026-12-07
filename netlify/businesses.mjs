@@ -103,6 +103,7 @@ export const businesses = {
       // (Leave stylists out and set  staff: 2  for interchangeable, unnamed places.)
       stylists: [
         { name: "Sara", services: ["Haircut and blow-dry", "Blow-dry only", "Hair colour (full)", "Patch test (hair colour)"] },
+        { name: "Hana", services: ["Haircut and blow-dry", "Blow-dry only", "Hair colour (full)", "Patch test (hair colour)"] },
         { name: "Layla", services: ["Blow-dry only", "Manicure", "Gel manicure", "Pedicure", "Eyebrow threading", "Pick-3 package"] },
         { name: "Mina", services: ["Classic facial", "Hydrating facial", "Manicure", "Gel manicure", "Pedicure", "Eyebrow threading", "Pamper package", "Pick-3 package"] },
       ],

@@ -32,6 +32,7 @@
     endpoint: ds.endpoint || new URL("/api/chat", script?.src || location.href).href,
     bookEndpoint: new URL("/api/book", script?.src || location.href).href,
     manageEndpoint: new URL("/api/manage", script?.src || location.href).href,
+    slotsEndpoint: new URL("/api/slots", script?.src || location.href).href,
     followups: ds.followups === "true",
   };
 
@@ -58,6 +59,8 @@
       cancelQ: "Cancel {service} on {date} at {time} (ref {ref})?", cancelPhone: "Mobile number you booked with",
       cancelGo: "Cancel booking", cancelling: "Cancelling...", keep: "Keep it", kept: "No problem, your booking stays as it is.",
       cancelledTitle: "Booking cancelled",
+      pickStylist: "Choose your stylist", anyStylist: "Any stylist", loadingTimes: "Checking times...",
+      noneWith: "{name} has no free times on this day. Choose another stylist, or ask me for another day.",
     },
     ar: {
       online: "متصل، يرد فورًا", placeholder: "اكتب رسالتك...", send: "إرسال", close: "إغلاق المحادثة",
@@ -81,6 +84,8 @@
       cancelQ: "إلغاء {service} يوم {date} الساعة {time} (رقم {ref})؟", cancelPhone: "رقم الجوال المستخدم في الحجز",
       cancelGo: "إلغاء الحجز", cancelling: "جارٍ الإلغاء...", keep: "الإبقاء عليه", kept: "لا مشكلة، حجزك باقٍ كما هو.",
       cancelledTitle: "تم إلغاء الحجز",
+      pickStylist: "اختاري المصففة", anyStylist: "أي مصففة", loadingTimes: "جارٍ التحقق من الأوقات...",
+      noneWith: "لا توجد أوقات متاحة لدى {name} في هذا اليوم. اختاري مصففة أخرى، أو اطلبي مني يومًا آخر.",
     },
   };
   let lang = ds.lang === "ar" || ds.lang === "en" ? ds.lang
@@ -117,6 +122,11 @@
   .rk-times button,.rk-more{border:1px solid ${cfg.color};color:${cfg.color};background:#fff;border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;cursor:pointer;min-height:40px}
   .rk-times button[aria-pressed="true"]{background:${cfg.color};color:#fff}
   .rk-more{border-style:dashed}
+  .rk-who{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .rk-who span{width:100%;font-size:12px;color:#5d6673}
+  .rk-who button{border:1px solid #cfd5da;color:#1d2430;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:34px}
+  .rk-who button[aria-pressed="true"]{background:${cfg.color};border-color:${cfg.color};color:#fff}
+  .rk-who-msg{font-size:13px;color:#5d6673;margin:0}
   .rk-book[hidden]{display:none}
   .rk-book{display:flex;flex-direction:column;gap:8px;border-top:1px solid #EEE;padding-top:10px}
   .rk-book label{font-size:12px;color:#6B7380;display:flex;flex-direction:column;gap:3px}
@@ -314,7 +324,9 @@
     head.textContent = svcName(sl.service, sl.serviceAr) + " · " + niceDate(sl.date);
     const sub = document.createElement("span");
     sub.className = "rk-sub";
-    sub.textContent = [sl.stylist ? tr("withStylist", { name: sl.stylist }) : "", sl.price || ""].filter(Boolean).join(" · ");
+    const soleStylist = sl.stylists && sl.stylists.length === 1 ? sl.stylists[0] : null;   // only one person does this service
+    const shownStylist = sl.stylist || soleStylist;
+    sub.textContent = [shownStylist ? tr("withStylist", { name: shownStylist }) : "", sl.price || ""].filter(Boolean).join(" · ");
     if (sub.textContent) { head.append(" "); head.appendChild(sub); }
     const grid = document.createElement("div");
     grid.className = "rk-times";
@@ -338,7 +350,44 @@
       buttons.push(b); grid.appendChild(b);
     }
     sl.times.slice(0, SHOW).forEach(addTime);
-    box.append(head, grid);
+    box.append(head);
+
+    // Stylist buttons: "Any stylist" plus everyone who does this service.
+    // Tapping one reloads the free times for that stylist (no AI involved).
+    if (sl.stylists && sl.stylists.length > 1) {
+      const who = document.createElement("div");
+      who.className = "rk-who";
+      who.setAttribute("role", "group");
+      const lbl = document.createElement("span"); lbl.textContent = tr("pickStylist");
+      who.setAttribute("aria-label", tr("pickStylist"));
+      who.appendChild(lbl);
+      const note = document.createElement("p"); note.className = "rk-who-msg"; note.setAttribute("role", "status");
+      [null, ...sl.stylists].forEach(name => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = name || tr("anyStylist");
+        b.setAttribute("aria-pressed", String((sl.stylist || null) === name));
+        b.addEventListener("click", async () => {
+          if ((sl.stylist || null) === name) return;
+          who.querySelectorAll("button").forEach(x => { x.disabled = true; });
+          note.textContent = tr("loadingTimes");
+          try {
+            const qs = new URLSearchParams({ b: cfg.business || "", service: sl.service, date: sl.date, lang });
+            if (name) qs.set("stylist", name);
+            const res = await fetch(cfg.slotsEndpoint + "?" + qs, { cache: "no-store" });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.times && data.times.length) {
+              slotPicker({ ...sl, stylist: name, times: data.times });
+              return;
+            }
+            note.textContent = res.ok ? tr("noneWith", { name: name || tr("anyStylist") }) : (data.error || tr("wrong"));
+          } catch { note.textContent = tr("noBook"); }
+          who.querySelectorAll("button").forEach(x => { x.disabled = false; });
+        });
+        who.appendChild(b);
+      });
+      box.append(who, note);
+    }
+    box.append(grid);
     if (sl.times.length > SHOW) {
       const more = document.createElement("button");
       more.type = "button"; more.className = "rk-more"; more.textContent = tr("showAll", { n: sl.times.length });

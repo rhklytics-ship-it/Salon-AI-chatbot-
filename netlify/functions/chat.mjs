@@ -101,7 +101,8 @@ Booking:
 - The free times appear to the customer as buttons under your message. Reply briefly, mention at most 3 times (written like "11:00 am" or "2:30 pm"), and tell them to tap a time to book.${web ? " Do not ask for their name or number: the booking form asks after they tap." : " After they tap, they are asked for their name."}
 - If they ask for a specific time, check it and say whether it is free; if not, suggest the nearest free times.
 - If the day is full or closed, use next_available from the tool to suggest other days.
-- If they ask for a stylist by name, pass it as "stylist". If that stylist is busy, say so and offer the stylist's next free times or another stylist; never book someone else without saying so.
+- If they ask for a stylist by name, pass it as "stylist". If that stylist is busy, say so and offer the stylist's next free times or another stylist; never book someone else without saying so.${web && b.booking?.stylists?.length ? `
+- Above the free times there are buttons to choose a stylist ("Any stylist" or a name). If they haven't asked for anyone, say in a few words that they can pick their stylist there.` : ""}
 - For consultation services (cut, colour), still check availability straight away when you know the service and day; in that same reply, ask in one short sentence what they would like.${web ? " Tell them the booking form has a notes box and a reference-photo button for their stylist." : " Tell them they can send a reference photo here after booking, and it is saved for their stylist."}
 - Prices: quote only the listed price. For "from" prices, explain the price note. For packages, list exactly what is included and nothing else. The booking confirmation shows the price.
 
@@ -251,6 +252,8 @@ async function runTool(name, input, ctx) {
       slots: free.length ? {
         service: service.name, serviceAr: service.name_ar || null, date, times: free, price: result.price,
         consult: !!service.consult, stylist: stylist >= 0 ? staffName(b, stylist) : null, replaces, redoOf,
+        // Stylists who do this service, so the customer can pick one in the chat.
+        stylists: b.booking.stylists?.length ? staffFor(b, service).map(i => staffName(b, i)) : [],
       } : null,
     };
   }
